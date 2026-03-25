@@ -1,0 +1,111 @@
+import { useEffect } from "react";
+import { useLocation, Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { useAppStore } from "@/store/use-app-store";
+import { useGenerateQuiz, GenerateQuizRequestLanguage } from "@workspace/api-client-react";
+import { ArrowLeft, Brain, CheckSquare, Loader2 } from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function SummaryResultPage() {
+  const [location, setLocation] = useLocation();
+  const { currentSummary, setCurrentQuiz } = useAppStore();
+  const generateQuizMutation = useGenerateQuiz();
+
+  // Redirect if no summary data exists (e.g., page refresh)
+  useEffect(() => {
+    if (!currentSummary) {
+      setLocation("/");
+    }
+  }, [currentSummary, setLocation]);
+
+  if (!currentSummary) return null;
+
+  const handleGenerateQuiz = () => {
+    generateQuizMutation.mutate(
+      {
+        data: {
+          summaryId: currentSummary.id,
+          summaryText: currentSummary.summary,
+          language: currentSummary.language as GenerateQuizRequestLanguage,
+          questionCount: 5
+        }
+      },
+      {
+        onSuccess: (data) => {
+          setCurrentQuiz(data);
+          setLocation("/quiz/play");
+        }
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center justify-between">
+        <Link href="/summarize" className="w-10 h-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors">
+          <ArrowLeft className="w-5 h-5 rtl:-scale-x-100 text-foreground" />
+        </Link>
+        <h1 className="text-xl font-bold">النتيجة</h1>
+        <div className="w-10 h-10" /> {/* Spacer */}
+      </header>
+
+      <motion.div 
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="bg-card rounded-3xl p-6 shadow-xl shadow-black/5 border border-border/50 relative overflow-hidden"
+      >
+        <div className="absolute top-0 right-0 w-full h-2 bg-gradient-to-r from-primary to-emerald-300" />
+        
+        <div className="flex items-center gap-2 mb-6">
+          <Brain className="w-5 h-5 text-primary" />
+          <h2 className="font-semibold text-lg">الملخص الذكي</h2>
+          <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-1 rounded-md mr-auto">
+            {currentSummary.format === 'bullets' ? 'نقاط' : currentSummary.format === 'table' ? 'جدول' : 'فقرة'}
+          </span>
+        </div>
+
+        {/* Render summary safely (assuming markdown or plain text) */}
+        <div 
+          className="prose-custom text-foreground" 
+          dir="auto"
+          dangerouslySetInnerHTML={{ __html: formatOutput(currentSummary.summary) }}
+        />
+      </motion.div>
+
+      <motion.div
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.2 }}
+        className="pt-6"
+      >
+        <Button 
+          onClick={handleGenerateQuiz}
+          disabled={generateQuizMutation.isPending}
+          className="w-full h-14 rounded-2xl text-lg shadow-lg"
+        >
+          {generateQuizMutation.isPending ? (
+            <>
+              <Loader2 className="mr-2 w-5 h-5 animate-spin" />
+              جاري إنشاء الاختبار...
+            </>
+          ) : (
+            <>
+              ابدأ الاختبار
+              <CheckSquare className="ml-2 w-5 h-5 rtl:-scale-x-100" />
+            </>
+          )}
+        </Button>
+      </motion.div>
+    </div>
+  );
+}
+
+// Simple formatter if API returns plain text with markdown-like dashes
+function formatOutput(text: string) {
+  // Convert - to <ul><li>
+  if (text.includes('- ')) {
+    const items = text.split('- ').filter(t => t.trim());
+    return `<ul>${items.map(i => `<li>${i.trim()}</li>`).join('')}</ul>`;
+  }
+  return `<p>${text.replace(/\n/g, '<br/>')}</p>`;
+}

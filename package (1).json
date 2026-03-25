@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { FileText, Loader2, ArrowRight, Type, List, LayoutTemplate } from "lucide-react";
+import { useSummarizeText, SummarizeRequestLanguage, SummarizeRequestFormat } from "@workspace/api-client-react";
+import { useAppStore } from "@/store/use-app-store";
+import { motion } from "framer-motion";
+
+export default function SummarizePage() {
+  const [, setLocation] = useLocation();
+  const { setCurrentSummary } = useAppStore();
+  const [text, setText] = useState("");
+  const [language, setLanguage] = useState<SummarizeRequestLanguage>(SummarizeRequestLanguage.ar);
+  const [format, setFormat] = useState<SummarizeRequestFormat>(SummarizeRequestFormat.paragraph);
+
+  const summarizeMutation = useSummarizeText();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+
+    summarizeMutation.mutate(
+      { data: { text, language, format } },
+      {
+        onSuccess: (data) => {
+          setCurrentSummary(data);
+          setLocation("/summary/result");
+        },
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+          <FileText className="w-5 h-5" />
+        </div>
+        <h1 className="text-2xl font-bold">تلخيص جديد</h1>
+      </header>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <motion.div 
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          className="space-y-2"
+        >
+          <label className="text-sm font-semibold text-foreground px-1">النص المراد تلخيصه</label>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="انسخ والصق النص هنا..."
+            className="w-full h-48 p-4 rounded-2xl bg-card border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 resize-none transition-all outline-none text-foreground placeholder:text-muted-foreground"
+            dir="auto"
+          />
+        </motion.div>
+
+        <motion.div 
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.1 }}
+          className="space-y-3"
+        >
+          <label className="text-sm font-semibold text-foreground px-1">لغة المخرجات</label>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { id: SummarizeRequestLanguage.ar, label: "العربية", flag: "🇸🇦" },
+              { id: SummarizeRequestLanguage.en, label: "English", flag: "🇬🇧" },
+              { id: SummarizeRequestLanguage.fr, label: "Français", flag: "🇫🇷" },
+            ].map((lang) => (
+              <button
+                key={lang.id}
+                type="button"
+                onClick={() => setLanguage(lang.id)}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all ${
+                  language === lang.id
+                    ? "border-primary bg-primary/5 text-primary"
+                    : "border-border bg-card hover:bg-muted"
+                }`}
+              >
+                <span className="text-xl mb-1">{lang.flag}</span>
+                <span className="text-xs font-semibold">{lang.label}</span>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div 
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2 }}
+          className="space-y-3"
+        >
+          <label className="text-sm font-semibold text-foreground px-1">شكل التلخيص</label>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { id: SummarizeRequestFormat.paragraph, label: "فقرة", icon: Type },
+              { id: SummarizeRequestFormat.bullets, label: "نقاط", icon: List },
+              { id: SummarizeRequestFormat.table, label: "جدول", icon: LayoutTemplate },
+            ].map((fmt) => (
+              <button
+                key={fmt.id}
+                type="button"
+                onClick={() => setFormat(fmt.id)}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all ${
+                  format === fmt.id
+                    ? "border-primary bg-primary/5 text-primary"
+                    : "border-border bg-card hover:bg-muted"
+                }`}
+              >
+                <fmt.icon className="w-5 h-5 mb-2" />
+                <span className="text-xs font-semibold">{lang => lang.label}</span>
+                <span className="text-xs font-semibold">{fmt.label}</span>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="pt-4"
+        >
+          <Button 
+            type="submit" 
+            className="w-full h-14 text-lg rounded-2xl"
+            disabled={!text.trim() || summarizeMutation.isPending}
+          >
+            {summarizeMutation.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                جاري المعالجة...
+              </>
+            ) : (
+              <>
+                لخّص الآن
+                <ArrowRight className="ml-2 w-5 h-5 rtl:-scale-x-100" />
+              </>
+            )}
+          </Button>
+          
+          {summarizeMutation.isError && (
+            <p className="text-destructive text-sm mt-3 text-center bg-destructive/10 p-3 rounded-lg">
+              حدث خطأ أثناء التلخيص. يرجى المحاولة مرة أخرى.
+            </p>
+          )}
+        </motion.div>
+      </form>
+    </div>
+  );
+}

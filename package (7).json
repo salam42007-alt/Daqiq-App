@@ -1,0 +1,333 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Daqiq AI Educational Platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: summarize
+    description: AI summarization operations
+  - name: quiz
+    description: Quiz generation and submission operations
+  - name: history
+    description: User history operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /summarize:
+    post:
+      operationId: summarizeText
+      tags: [summarize]
+      summary: Summarize text using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeRequest"
+      responses:
+        "200":
+          description: Summary generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummarizeResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /quiz/generate:
+    post:
+      operationId: generateQuiz
+      tags: [quiz]
+      summary: Generate quiz from summary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateQuizRequest"
+      responses:
+        "200":
+          description: Quiz generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateQuizResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /quiz/submit:
+    post:
+      operationId: submitQuiz
+      tags: [quiz]
+      summary: Submit quiz answers and get score
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitQuizRequest"
+      responses:
+        "200":
+          description: Quiz results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitQuizResponse"
+
+  /history:
+    get:
+      operationId: getHistory
+      tags: [history]
+      summary: Get user summary history
+      responses:
+        "200":
+          description: History list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    SummarizeRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Text to summarize
+        language:
+          type: string
+          enum: [ar, fr, en]
+          description: Target language for summary
+        format:
+          type: string
+          enum: [bullets, table, paragraph]
+          description: Summary format preference
+      required:
+        - text
+        - language
+
+    SummarizeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        summary:
+          type: string
+        originalText:
+          type: string
+        language:
+          type: string
+        format:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - summary
+        - originalText
+        - language
+        - format
+        - createdAt
+
+    GenerateQuizRequest:
+      type: object
+      properties:
+        summaryId:
+          type: string
+        summaryText:
+          type: string
+        language:
+          type: string
+          enum: [ar, fr, en]
+        questionCount:
+          type: integer
+          minimum: 3
+          maximum: 20
+      required:
+        - summaryText
+        - language
+
+    QuizQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        question:
+          type: string
+        type:
+          type: string
+          enum: [multiple_choice, true_false, short_answer]
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          type: string
+        explanation:
+          type: string
+      required:
+        - id
+        - question
+        - type
+        - correctAnswer
+        - explanation
+
+    GenerateQuizResponse:
+      type: object
+      properties:
+        quizId:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizQuestion"
+        language:
+          type: string
+      required:
+        - quizId
+        - questions
+        - language
+
+    SubmitQuizRequest:
+      type: object
+      properties:
+        quizId:
+          type: string
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              questionId:
+                type: string
+              answer:
+                type: string
+            required:
+              - questionId
+              - answer
+      required:
+        - quizId
+        - answers
+
+    QuizResult:
+      type: object
+      properties:
+        questionId:
+          type: string
+        isCorrect:
+          type: boolean
+        userAnswer:
+          type: string
+        correctAnswer:
+          type: string
+        explanation:
+          type: string
+      required:
+        - questionId
+        - isCorrect
+        - userAnswer
+        - correctAnswer
+        - explanation
+
+    SubmitQuizResponse:
+      type: object
+      properties:
+        score:
+          type: integer
+        totalQuestions:
+          type: integer
+        percentage:
+          type: number
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizResult"
+        readinessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced, ready]
+      required:
+        - score
+        - totalQuestions
+        - percentage
+        - results
+        - readinessLevel
+
+    SummaryHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+        previewText:
+          type: string
+        language:
+          type: string
+        format:
+          type: string
+        createdAt:
+          type: string
+        quizzesTaken:
+          type: integer
+        bestScore:
+          type: integer
+      required:
+        - id
+        - previewText
+        - language
+        - format
+        - createdAt
+        - quizzesTaken
+
+    HistoryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummaryHistoryItem"
+      required:
+        - items
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message

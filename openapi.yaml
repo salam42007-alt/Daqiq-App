@@ -1,0 +1,175 @@
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { useAppStore } from "@/store/use-app-store";
+import { useSubmitQuiz } from "@workspace/api-client-react";
+import { Loader2, ArrowRight, AlertCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
+
+export default function QuizPlayPage() {
+  const [location, setLocation] = useLocation();
+  const { currentQuiz, setQuizResult } = useAppStore();
+  const submitMutation = useSubmitQuiz();
+  
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!currentQuiz) {
+      setLocation("/");
+    }
+  }, [currentQuiz, setLocation]);
+
+  if (!currentQuiz || !currentQuiz.questions) return null;
+
+  const questions = currentQuiz.questions;
+  const currentQ = questions[currentIndex];
+  const isLastQuestion = currentIndex === questions.length - 1;
+  const progress = ((currentIndex + 1) / questions.length) * 100;
+  const hasAnsweredCurrent = !!answers[currentQ.id];
+
+  const handleOptionSelect = (option: string) => {
+    setAnswers(prev => ({ ...prev, [currentQ.id]: option }));
+  };
+
+  const handleNext = () => {
+    if (isLastQuestion) {
+      handleSubmit();
+    } else {
+      setCurrentIndex(prev => prev + 1);
+    }
+  };
+
+  const handleSubmit = () => {
+    const answersPayload = Object.entries(answers).map(([questionId, answer]) => ({
+      questionId,
+      answer
+    }));
+
+    submitMutation.mutate(
+      { data: { quizId: currentQuiz.quizId, answers: answersPayload } },
+      {
+        onSuccess: (result) => {
+          setQuizResult(result);
+          setLocation("/quiz/result");
+        }
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Bar with Progress */}
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-bold text-muted-foreground">
+          سؤال {currentIndex + 1} من {questions.length}
+        </span>
+        <span className="text-sm font-bold text-primary">{Math.round(progress)}%</span>
+      </div>
+      <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
+        <div 
+          className="h-full bg-primary transition-all duration-500 ease-out"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentQ.id}
+          initial={{ x: 50, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={{ x: -50, opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="bg-card rounded-3xl p-6 shadow-xl shadow-black/5 border border-border/50"
+        >
+          <h2 className="text-xl font-bold leading-relaxed mb-6" dir="auto">
+            {currentQ.question}
+          </h2>
+
+          <div className="space-y-3">
+            {currentQ.type === 'multiple_choice' && currentQ.options?.map((option, i) => {
+              const isSelected = answers[currentQ.id] === option;
+              return (
+                <button
+                  key={i}
+                  onClick={() => handleOptionSelect(option)}
+                  className={cn(
+                    "w-full text-start p-4 rounded-2xl border-2 transition-all duration-200",
+                    isSelected 
+                      ? "border-primary bg-primary/10 text-foreground" 
+                      : "border-border hover:border-primary/40 bg-background text-muted-foreground hover:text-foreground"
+                  )}
+                  dir="auto"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={cn(
+                      "w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0",
+                      isSelected ? "border-primary" : "border-muted-foreground/30"
+                    )}>
+                      {isSelected && <div className="w-3 h-3 bg-primary rounded-full" />}
+                    </div>
+                    <span className="font-medium text-[15px]">{option}</span>
+                  </div>
+                </button>
+              );
+            })}
+
+            {currentQ.type === 'true_false' && ['صح', 'خطأ'].map((option, i) => {
+              const isSelected = answers[currentQ.id] === option;
+              return (
+                <button
+                  key={i}
+                  onClick={() => handleOptionSelect(option)}
+                  className={cn(
+                    "w-full text-start p-4 rounded-2xl border-2 transition-all duration-200",
+                    isSelected 
+                      ? "border-primary bg-primary/10 text-foreground" 
+                      : "border-border hover:border-primary/40 bg-background text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={cn(
+                      "w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0",
+                      isSelected ? "border-primary" : "border-muted-foreground/30"
+                    )}>
+                      {isSelected && <div className="w-3 h-3 bg-primary rounded-full" />}
+                    </div>
+                    <span className="font-medium text-[15px]">{option}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+
+      <div className="pt-4">
+        <Button 
+          onClick={handleNext}
+          disabled={!hasAnsweredCurrent || submitMutation.isPending}
+          className="w-full h-14 rounded-2xl text-lg shadow-lg"
+        >
+          {submitMutation.isPending ? (
+            <>
+              <Loader2 className="mr-2 w-5 h-5 animate-spin" />
+              جاري تقييم الإجابات...
+            </>
+          ) : (
+            <>
+              {isLastQuestion ? 'إنهاء الاختبار' : 'السؤال التالي'}
+              <ArrowRight className="ml-2 w-5 h-5 rtl:-scale-x-100" />
+            </>
+          )}
+        </Button>
+      </div>
+      
+      {submitMutation.isError && (
+        <div className="flex items-center gap-2 text-destructive bg-destructive/10 p-4 rounded-xl">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <p className="text-sm font-medium">حدث خطأ أثناء إرسال الإجابات. يرجى المحاولة مرة أخرى.</p>
+        </div>
+      )}
+    </div>
+  );
+}

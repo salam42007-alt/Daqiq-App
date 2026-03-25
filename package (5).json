@@ -1,0 +1,122 @@
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { FileText, Sparkles, Target, Zap } from "lucide-react"; // تم حذف Download
+import { motion } from "framer-motion";
+import { useGetHistory } from "@workspace/api-client-react";
+
+export default function Home() {
+  const { data: historyData } = useGetHistory();
+
+  const totalSummaries = historyData?.items?.length || 0;
+  const totalQuizzes = historyData?.items?.reduce((acc, item) => acc + (item.quizzesTaken || 0), 0) || 0;
+
+  return (
+    <div className="space-y-8 pt-4">
+      {/* Header */}
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-display text-primary flex items-center gap-2">
+            دقيق <Sparkles className="w-6 h-6" />
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm font-medium">مساعدك الذكي للدراسة</p>
+        </div>
+        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+          أ
+        </div>
+      </header>
+
+      {/* Hero Card */}
+      <motion.div 
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.1 }}
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-emerald-400 p-6 text-white shadow-xl shadow-primary/20"
+      >
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
+        <div className="relative z-10">
+          <h2 className="text-2xl font-display mb-2">جاهز للتفوق؟</h2>
+          <p className="text-white/80 mb-6 text-sm leading-relaxed max-w-[200px]">
+            لخّص نصوصك الطويلة واختبر معلوماتك في ثوانٍ معدودة.
+          </p>
+          <Link href="/summarize" className="inline-flex">
+            <Button variant="glass" className="font-bold gap-2 rounded-xl">
+              ابدأ الآن <Zap className="w-4 h-4 rtl:-scale-x-100" />
+            </Button>
+          </Link>
+        </div>
+        <img 
+          src={`${import.meta.env.BASE_URL}images/hero-illustration.png`} 
+          alt="AI Study" 
+          className="absolute bottom-0 left-0 w-32 h-32 object-contain translate-y-4 -translate-x-4 opacity-90"
+        />
+      </motion.div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 gap-4">
+        <motion.div 
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2 }}
+          className="bg-card rounded-2xl p-5 shadow-sm border border-border/50"
+        >
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center mb-3">
+            <FileText className="w-5 h-5 text-blue-500" />
+          </div>
+          <p className="text-2xl font-bold text-foreground">{totalSummaries}</p>
+          <p className="text-xs text-muted-foreground mt-1">ملخصات مكتملة</p>
+        </motion.div>
+        
+        <motion.div 
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="bg-card rounded-2xl p-5 shadow-sm border border-border/50"
+        >
+          <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center mb-3">
+            <Target className="w-5 h-5 text-orange-500" />
+          </div>
+          <p className="text-2xl font-bold text-foreground">{totalQuizzes}</p>
+          <p className="text-xs text-muted-foreground mt-1">اختبارات مجتازة</p>
+        </motion.div>
+      </div>
+
+      {/* Recent Activity Mini */}
+      <div className="space-y-4 pb-8">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold">نشاطات أخيرة</h3>
+          <Link href="/history" className="text-sm text-primary font-medium hover:underline">
+            عرض الكل
+          </Link>
+        </div>
+        
+        {historyData?.items && historyData.items.length > 0 ? (
+          <div className="space-y-3">
+            {historyData.items.slice(0, 3).map((item, i) => (
+              <motion.div 
+                initial={{ x: 20, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ delay: 0.4 + (i * 0.1) }}
+                key={item.id}
+                className="bg-card p-4 rounded-xl shadow-sm border border-border/50 flex items-start gap-4"
+              >
+                <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-secondary-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">{item.previewText}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {new Date(item.createdAt).toLocaleDateString('ar-SA')} • {item.language}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 bg-muted/30 rounded-2xl border border-dashed border-border">
+            <p className="text-muted-foreground text-sm">لا توجد نشاطات سابقة</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
